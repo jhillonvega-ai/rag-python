@@ -1,3 +1,4 @@
+import argparse
 import os
 from dotenv import load_dotenv
 from llama_index.core import SimpleDirectoryReader, VectorStoreIndex, StorageContext
@@ -9,19 +10,19 @@ load_dotenv()
 
 DOCS_PATH = "./docs"
 CHROMA_PATH = "./storage"
-COLLECTION_NAME = "sistema-trabajo"
 
-def ingest():
-    print("Cargando documentos desde ./docs ...")
+
+def ingest(collection_name: str):
+    print(f"Cargando documentos desde {DOCS_PATH} ...")
     documents = SimpleDirectoryReader(DOCS_PATH).load_data()
     print(f"  → {len(documents)} documentos cargados")
 
     print("Inicializando embeddings (BAAI/bge-small-en) ...")
     embed_model = HuggingFaceEmbedding(model_name="BAAI/bge-small-en")
 
-    print("Conectando a ChromaDB ...")
+    print(f"Conectando a ChromaDB — colección: '{collection_name}' ...")
     chroma_client = chromadb.PersistentClient(path=CHROMA_PATH)
-    chroma_collection = chroma_client.get_or_create_collection(COLLECTION_NAME)
+    chroma_collection = chroma_client.get_or_create_collection(collection_name)
     vector_store = ChromaVectorStore(chroma_collection=chroma_collection)
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
 
@@ -32,7 +33,15 @@ def ingest():
         embed_model=embed_model,
         show_progress=True
     )
-    print("✅ Ingesta completa. Índice guardado en ./storage")
+    print(f"✅ Ingesta completa. Índice guardado en {CHROMA_PATH} (colección: '{collection_name}')")
+
 
 if __name__ == "__main__":
-    ingest()
+    parser = argparse.ArgumentParser(description="Indexa documentos en una colección ChromaDB.")
+    parser.add_argument(
+        "--collection",
+        required=True,
+        help="Nombre de la colección en ChromaDB (ej: sistema-trabajo, documentos)",
+    )
+    args = parser.parse_args()
+    ingest(args.collection)
